@@ -6,7 +6,6 @@
 ## SavedVariables: DockedDamageMeterGlobalDB
 ## SavedVariablesPerCharacter: DockedDamageMeterCharacterDB
 ## X-Settings-Version: 1
-## X-Wago-ID: n6VLLQGd
 ## X-Curse-Project-ID: 1442282
 
 libs/array.lua
