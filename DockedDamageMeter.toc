@@ -6,7 +6,6 @@
 ## SavedVariables: DockedDamageMeterGlobalDB
 ## SavedVariablesPerCharacter: DockedDamageMeterCharacterDB
 ## X-Settings-Version: 1
-## X-Curse-Project-ID: 1442282
 
 libs/array.lua
 libs/reactivity.lua
