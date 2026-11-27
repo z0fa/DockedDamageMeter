@@ -1,6 +1,6 @@
-local __namespace, __module = ...
-local Array = __module.Array --- @class Array
-local Addon = __module.Addon --- @class Addon
+local __name, __exports = ...
+local Array = __exports.Array --- @class Array
+local Addon = __exports.Addon --- @class Addon
 local useHook = Addon.useHook
 local onReady = Addon.onReady
 
@@ -63,4 +63,4 @@ function module.toggle(value)
   DamageMeter:SetShown(value)
 end
 
-__module.Main = module
+__exports.Main = module
