@@ -1,24 +1,12 @@
 local __name, __exports = ...
-local Array = __exports.Array --- @class Array
 local Addon = __exports.Addon --- @class Addon
 local useHook = Addon.useHook
-local onReady = Addon.onReady
+local onLoad = Addon.onLoad
+local onAfterLoadingScreen = Addon.onAfterLoadingScreen
 
 local module = {}
-local initialized = false
-
-onReady(
-  function(isLogin, isReload)
-    module.init()
-    module.toggle(ChatFrame2:IsShown())
-  end
-)
 
 function module.init()
-  if initialized then
-    return
-  end
-
   useHook("OnShow", "secure-widget", ChatFrame2).apply(
     function()
       module.toggle(true)
@@ -41,8 +29,10 @@ function module.init()
   module.disableFrame(ChatFrame2.FontStringContainer)
   module.disableFrame(ChatFrame2.ScrollBar)
   module.disableFrame(ChatFrame2.ScrollToBottomButton)
+end
 
-  initialized = true
+function module.refresh()
+  module.toggle(ChatFrame2:IsShown())
 end
 
 function module.disableFrame(frame)
@@ -57,10 +47,14 @@ end
 
 function module.toggle(value)
   DamageMeter:ClearAllPoints()
-  DamageMeter:SetFrameStrata("MEDIUM")
+  DamageMeter:SetFrameStrata(ChatFrame2:GetFrameStrata())
+  DamageMeter:SetFrameLevel(ChatFrame2:GetFrameLevel() + 1)
   DamageMeter:SetPoint("BOTTOMLEFT", ChatFrame2Background, -2, -4)
   DamageMeter:SetPoint("TOPRIGHT", ChatFrame2Background, 2, 0)
   DamageMeter:SetShown(value)
 end
+
+onLoad(module.init)
+onAfterLoadingScreen(module.refresh)
 
 __exports.Main = module

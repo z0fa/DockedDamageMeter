@@ -5,6 +5,7 @@
 ## IconTexture: Interface\AddOns\DockedDamageMeter\icon.jpg
 ## SavedVariables: DockedDamageMeterGlobalDB
 ## SavedVariablesPerCharacter: DockedDamageMeterCharacterDB
+## Dependencies: Blizzard_CombatLog, Blizzard_DamageMeter
 ## X-Settings-Version: 1
 
 libs/array.lua
