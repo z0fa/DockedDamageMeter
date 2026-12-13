@@ -102,6 +102,7 @@ function module.watch(source, callbackFn, options)
   )
 
   if options.immediate then
+    oldValues = Array.new(sources:length())
     notify()
   end
 

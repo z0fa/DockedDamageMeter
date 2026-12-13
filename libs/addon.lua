@@ -8,10 +8,11 @@ local module = {} --- @class Addon
 
 local frame = CreateFrame("Frame", nil)
 local onLoadHooks = Array.new()
-local onReadyHooks = Array.new()
+local afterLoadingScreenHooks = Array.new()
 local onUpdateHooks = Array.new()
 local debugValues = {} --- @type table<string, any>
 local listeners = {} --- @type table<WowEvent, Array>
+local isLoaded = false
 
 --- @class SavedVariableRef: Ref
 --- @field globalName string
@@ -26,7 +27,7 @@ local listeners = {} --- @type table<WowEvent, Array>
 function module.useSavedVariable(varName, defaultValue, perCharacter)
   local scope = perCharacter and "Character" or "Global"
   local globalName = __name .. scope .. "DB"
-  local state = ref(defaultValue)
+  local state = ref(module.clone(defaultValue))
 
   local toRet = setmetatable(
     {}, {
@@ -36,7 +37,7 @@ function module.useSavedVariable(varName, defaultValue, perCharacter)
         elseif k == "varName" then
           return varName
         elseif k == "defaultValue" then
-          return defaultValue
+          return module.clone(defaultValue)
         elseif k == "perCharacter" then
           return perCharacter == true
         else
@@ -54,7 +55,7 @@ function module.useSavedVariable(varName, defaultValue, perCharacter)
       _G[globalName] = _G[globalName] or {}
 
       if (_G[globalName][varName] == nil) then
-        _G[globalName][varName] = defaultValue
+        _G[globalName][varName] = module.clone(defaultValue)
       end
 
       toRet.value = _G[globalName][varName]
@@ -63,6 +64,11 @@ function module.useSavedVariable(varName, defaultValue, perCharacter)
 
   watch(
     toRet, function(newValue, oldValue)
+      if not isLoaded then
+        return
+      end
+
+      _G[globalName] = _G[globalName] or {}
       _G[globalName][varName] = newValue
     end
   )
@@ -108,8 +114,11 @@ function module.useEvent(fn, events)
   eventsArray:forEach(
     function(event)
       if not listeners[event] then
-        frame:RegisterEvent(event)
         listeners[event] = Array.new()
+      end
+
+      if listeners[event]:length() == 0 then
+        frame:RegisterEvent(event)
       end
 
       listeners[event]:push(handler)
@@ -159,13 +168,14 @@ function module.useHook(fnName, hookType, srcTable)
   hookType = hookType or "function"
   srcTable = srcTable or _G
 
-  local enabled = true
+  local enabled = false
   local oldFn = nil
   local newFn = function()
   end
 
   local apply = function(fn)
     newFn = fn
+    enabled = true
   end
   local unhook = function()
     enabled = false
@@ -204,10 +214,8 @@ function module.useHook(fnName, hookType, srcTable)
   if hookType == "function" then
     oldFn = srcTable[fnName]
     srcTable[fnName] = hookFn
-  elseif hookType == "secure-function" and srcTable then
-    hooksecurefunc(srcTable, fnName, hookFn)
   elseif hookType == "secure-function" then
-    hooksecurefunc(fnName, hookFn)
+    hooksecurefunc(srcTable, fnName, hookFn)
   elseif hookType == "widget" then
     oldFn = srcTable:GetScript(fnName)
     srcTable:SetScript(fnName, hookFn)
@@ -230,6 +238,17 @@ function module.useDebugValue(label, dep)
 end
 
 --- comment
+--- @param value unknown
+--- @return unknown
+function module.clone(value)
+  if type(value) ~= "table" then
+    return value
+  end
+
+  return CopyTable(value)
+end
+
+--- comment
 --- @param fn function
 function module.nextTick(fn)
   C_Timer.After(0, fn)
@@ -244,6 +263,11 @@ end
 --- comment
 --- @param fn fun()
 function module.onLoad(fn)
+  if isLoaded then
+    fn()
+    return
+  end
+
   onLoadHooks:push(fn)
 end
 
@@ -255,8 +279,8 @@ end
 
 --- comment
 --- @param fn fun(isLogin: boolean, isReload: boolean)
-function module.onReady(fn)
-  onReadyHooks:push(fn)
+function module.onAfterLoadingScreen(fn)
+  afterLoadingScreenHooks:push(fn)
 end
 
 --- comment
@@ -281,10 +305,11 @@ frame:SetScript(
   "OnEvent", function(frame, event, ...)
     local handlers = listeners[event] or Array.new()
     local args = { ... }
+    local argsCount = select("#", ...)
 
     handlers:forEach(
       function(handler)
-        handler(event, unpack(args))
+        handler(event, unpack(args, 1, argsCount))
       end
     )
   end
@@ -293,6 +318,8 @@ frame:SetScript(
 module.useEvent(
   function(context, eventName, addonName)
     if addonName == __name then
+      isLoaded = true
+
       onLoadHooks:forEach(
         function(fn)
           fn()
@@ -305,7 +332,7 @@ module.useEvent(
             return
           end
 
-          if not IsAddOnLoaded("Blizzard_DebugTools") then
+          if not C_AddOns.IsAddOnLoaded("Blizzard_DebugTools") then
             UIParentLoadAddOn("Blizzard_DebugTools")
           end
 
@@ -313,6 +340,8 @@ module.useEvent(
           inspector:SetDynamicUpdates(true)
         end
       )
+
+      context.unsub()
     end
   end, { "ADDON_LOADED" }
 )
@@ -320,10 +349,11 @@ module.useEvent(
 module.useEvent(
   function(context, eventName, ...)
     local args = { ... }
+    local argsCount = select("#", ...)
 
-    onReadyHooks:forEach(
+    afterLoadingScreenHooks:forEach(
       function(fn)
-        fn(unpack(args))
+        fn(unpack(args, 1, argsCount))
       end
     )
   end, { "PLAYER_ENTERING_WORLD" }
@@ -334,7 +364,7 @@ module.onLoad(
     local settingsVersion = tonumber(
       C_AddOns.GetAddOnMetadata(
         __name, "X-Settings-Version"
-      )
+      ) or "0"
     )
 
     local globalKey = __name .. "Global" .. "DB"
@@ -359,5 +389,6 @@ module.isTBC = WOW_PROJECT_ID == WOW_PROJECT_BURNING_CRUSADE_CLASSIC
 module.isWOTLK = WOW_PROJECT_ID == WOW_PROJECT_WRATH_CLASSIC
 module.isCata = WOW_PROJECT_ID == WOW_PROJECT_CATACLYSM_CLASSIC
 module.isMoP = WOW_PROJECT_ID == WOW_PROJECT_MISTS_CLASSIC
+module.isForever = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
 
 __exports.Addon = module
