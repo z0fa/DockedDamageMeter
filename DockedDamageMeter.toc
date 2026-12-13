@@ -6,7 +6,6 @@
 ## SavedVariables: DockedDamageMeterGlobalDB
 ## SavedVariablesPerCharacter: DockedDamageMeterCharacterDB
 ## Dependencies: Blizzard_CombatLog, Blizzard_DamageMeter
-## X-Settings-Version: 1
 
 libs/array.lua
 libs/reactivity.lua
